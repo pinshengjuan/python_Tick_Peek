@@ -1,6 +1,6 @@
 import os
-import gc
 import argparse
+from datetime import date, datetime
 from utils import load_config, color_text, make_pretty_date, get_requested_date, get_close_price
 
 def calc_change_percentage(df, ticker_list):
@@ -18,83 +18,112 @@ def calc_change_percentage(df, ticker_list):
         df.loc[df.index, ('Change%', idx)] = change_percentage.loc[df.index, idx]
     return df
 
-def print_result_compact(tickers, req_date, fetch_days):
-    selected_columns = []
-    for index in tickers:
-        selected_columns.append(('Close', index))
-    df = get_close_price(tickers, fetch_days)
-    df = calc_change_percentage(df, tickers)
-
-    """Format requested date"""
-    if req_date == -1:
-        req_date = str(df.index[-1].date())
-    else:
-        req_date = f'{req_date:%Y-%m-%d}'
-    
-    """Print requested date close price and change%"""
-    pretty_date = make_pretty_date(req_date)
-    try:
-        req_row = df.loc[req_date, selected_columns].round(2)
-    except KeyError:
-        print(f"No data available for {req_date}")
-        del df
-        gc.collect()
-        return
-    print(f'\n{pretty_date}')
-
-    for idx in tickers:
-        close = req_row[('Close', idx)]
-        print(f'{close:.2f}\n', end='')
-    del df
-    gc.collect()
-
-def print_result(tickers, req_date, fetch_days):
+def fetch_market_data(all_symbols, req_date, fetch_days, include_change=False):
     """
-    Print the close prices and percentage change for the specified stock tickers.
+    Fetch market data, calculate percentage changes, and extract records for a target date.
+
     Args:
-        tickers (list): List of stock ticker symbols.
-        req_date (datetime or str): The requested date for fetching data.
-        fetch_days (int): Number of days to look back for fetching data.
-    Returns:
-        None: Prints the results to the console.
-    """
-    selected_columns = []
-    for index in tickers:
-        selected_columns.append(('Close', index))
-        selected_columns.append(('Change%', index))
-    df = get_close_price(tickers, fetch_days)
-    df = calc_change_percentage(df, tickers)
+        all_symbols (list of str): Flattened list of unique ticker and index symbols.
+        req_date (datetime, date, str, or int): The requested target date. Pass -1 for the latest available date.
+        fetch_days (int): Number of days to look back for fetching historical market data.
+        include_change (bool, optional): Whether to compute and extract 'Change%' columns. Defaults to False.
 
-    """Format requested date"""
+    Returns:
+        tuple: (req_row, pretty_date, df) where:
+            - req_row (pd.Series or None): The filtered row rounded to 2 decimals for the target date, or None if unavailable.
+            - pretty_date (str or None): Human-readable formatted date string, or None if unavailable.
+            - df (pd.DataFrame): The complete historical DataFrame returned from data retrieval.
+    """
+    selected_columns = [('Close', sym) for sym in all_symbols]
+    if include_change:
+        selected_columns.extend([('Change%', sym) for sym in all_symbols])
+
+    df = get_close_price(all_symbols, fetch_days)
+    if include_change:
+        df = calc_change_percentage(df, all_symbols)
+
     if req_date == -1:
-        req_date = str(df.index[-1].date())
+        req_date_str = str(df.index[-1].date())
+    elif isinstance(req_date, (datetime, date)):
+        req_date_str = f'{req_date:%Y-%m-%d}'
     else:
-        req_date = f'{req_date:%Y-%m-%d}'
-    
-    """Print requested date close price and change%"""
-    pretty_date = make_pretty_date(req_date)
+        req_date_str = str(req_date)
+
+    pretty_date = make_pretty_date(req_date_str)
     try:
-        req_row = df.loc[req_date, selected_columns].round(2)
+        req_row = df.loc[req_date_str, selected_columns].round(2)
+        return req_row, pretty_date
     except KeyError:
-        print(f"No data available for {req_date}")
-        del df
-        gc.collect()
+        print(f"No data available for {req_date_str}")
+        return None, None
+
+def print_result_compact(watchlist, req_date, fetch_days):
+    """
+    Print only the close prices in a minimal, compact format grouped by category.
+
+    Args:
+        watchlist (dict of str: list of str): Dictionary categorizing symbols (e.g., {'Stocks': [...], 'Indices': [...]}).
+        req_date (datetime, date, str, or int): The requested date for fetching data. Pass -1 for the latest date.
+        fetch_days (int): Number of days to look back for fetching data.
+
+    Returns:
+        None: Prints the formatted close prices directly to the console.
+    """
+    all_symbols = list(dict.fromkeys(sum(watchlist.values(), [])))
+    
+    req_row, pretty_date = fetch_market_data(
+        all_symbols, req_date, fetch_days, include_change=False
+    )
+    if req_row is None:
         return
+
+    print(f'\n{pretty_date}')
+
+    for i, (_, symbols) in enumerate(watchlist.items()):
+        if i > 0:
+            print()
+        for sym in symbols:
+            close = req_row[('Close', sym)]
+            print(f'{close:.2f}')
+
+
+def print_result(watchlist, req_date, fetch_days):
+    """
+    Print a structured, aligned table showing close prices and colored percentage changes categorized by group.
+
+    Args:
+        watchlist (dict of str: list of str): Dictionary categorizing symbols (e.g., {'Stocks': [...], 'Indices': [...]}).
+        req_date (datetime, date, str, or int): The requested date for fetching data. Pass -1 for the latest date.
+        fetch_days (int): Number of days to look back for fetching data.
+
+    Returns:
+        None: Prints the formatted result table directly to the console.
+    """
+    all_symbols = list(dict.fromkeys(sum(watchlist.values(), [])))
+
+    req_row, pretty_date = fetch_market_data(
+        all_symbols, req_date, fetch_days, include_change=True
+    )
+    if req_row is None:
+        return
+
     print(f'\n{pretty_date}')
     print('=' * 45)
+    print(f"{'Symbol':<8} {'Close':>12} {'Change %':>12}")
 
-    # Header
-    print(f"{'Ticker':<8} {'Close':>12} {'Change %':>12}")
-    print('-' * 45)
-    for idx in tickers:
-        close = req_row[('Close', idx)]
-        change = req_row[('Change%', idx)]
-        change_str = f'{change:+.2f}%'
-        change_str = color_text(change_str, change)
-        print(f'{idx:<8} {close:>12.2f} {change_str}')
+    for _, symbols in watchlist.items():
+        print('-' * 45)
+        for sym in symbols:
+            close = req_row[('Close', sym)]
+            change = req_row[('Change%', sym)]
+
+            raw_change_str = f'{change:+.2f}%'
+            aligned_change_str = f'{raw_change_str:>12}'
+            colored_change_str = color_text(aligned_change_str, change)
+
+            print(f'{sym:<8} {close:>12.2f} {colored_change_str}')
+
     print('=' * 45)
-    del df
-    gc.collect()
 
 def main():
     """
@@ -111,7 +140,10 @@ def main():
     tickers = config.get('TICKER_LIST').upper().split(',')
     indices = config.get('INDEX_LIST').upper().split(',')
 
-    watchlist = [tickers, indices]
+    watchlist = {
+        'Stocks': tickers,
+        'Indices': indices
+    }
 
     if args.date:
         req_date = get_requested_date(args.date, fetch_days)
@@ -119,10 +151,9 @@ def main():
         req_date = -1 #latest data
 
     if args.compact:
-        print_result_compact(tickers, req_date, fetch_days)
+        print_result_compact(watchlist, req_date, fetch_days)
     else:
-        for idx in watchlist:
-            print_result(idx, req_date, fetch_days)
+        print_result(watchlist, req_date, fetch_days)
 
 if __name__ == '__main__':
     main()
