@@ -1,5 +1,7 @@
 {
-    "TICKER_LIST": "AAPL,ARM,NVDA",
-    "INDEX_LIST": "^DJI,^SPX,^IXIC,^SOX",
+    "TICKER_LIST_US": "AAPL,ARM,NVDA",
+    "TICKER_LIST_TW": "2330.tw,2454.tw",
+    "INDEX_LIST_US": "^DJI,^IXIC,^SPX,^SOX",
+    "INDEX_LIST_TW": "^TWII",
     "FETCH_DAYS": 60
 }
