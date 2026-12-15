@@ -1,6 +1,15 @@
 # macOS
 .DS_Store
 
+# macOS batch
+*.command
+
+# windows batch
+*.cmd
+
+# Local user configuration
+config.json
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

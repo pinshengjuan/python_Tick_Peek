@@ -29,7 +29,11 @@ def load_config(config_name: str = "config.json") -> dict[str, Any]:
     config_path = Path(__file__).parent / config_name
 
     if not config_path.exists():
-        print(f"Warning: {config_name} not found. Falling back to defaults.")
+        print(
+            f"Warning: {config_name} not found. "
+            f"Copy 'config.example.json' to '{config_name}' to customize your tickers. "
+            "Falling back to defaults."
+        )
         return default_config
 
     try:

@@ -8,7 +8,7 @@ A Python script to track and display the closing prices and daily percentage cha
 - Supports market-specific filtering (`us`, `tw`, or `all`) via CLI flags
 - Independently resolves the latest valid trading day per symbol, preventing `NaN` mismatches across time zones and market holidays
 - Automatically repairs trailing `NaN` daily bars caused by post-close settlement delays in `yfinance` using `1m` intraday aggregation with market-session settlement gates
-- Loads separated US/TW ticker and index lists from `config.json`
+- Loads separated US/TW ticker and index lists from a local `config.json` (templated via `config.example.json`)
 - Provides a sectioned compact output mode (`-c`) designed for direct copy-pasting into spreadsheet tables (e.g., Coda)
 
 ## Requirements
@@ -26,10 +26,14 @@ pip install -r requirements.txt
 
 ## Usage
 
-1. Create a `config.json` file in the project directory with your US and Taiwan stock tickers, indices, and lookback days:
+1. Copy the example configuration file and customize it with your own US and Taiwan stock tickers, indices, and lookback days (`config.json` is ignored by Git to keep your personal watchlist private):
+    ```sh
+    cp config.example.json config.json
+    ```
+    Example `config.json` structure:
     ```json
     {
-        "TICKER_LIST_US": "AAPL,NVDA,MSFT",
+        "TICKER_LIST_US": "AAPL,MSFT,GOOGL",
         "TICKER_LIST_TW": "2330.tw,2454.tw",
         "INDEX_LIST_US": "^DJI,^IXIC,^SPX,^SOX",
         "INDEX_LIST_TW": "^TWII",
